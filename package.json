@@ -1,7 +1,7 @@
 {
   "name": "document-scanner",
   "version": "2.4.1",
-  "description": "Intelligent document scanning and renaming CLI with AI support (Perplexity), OCR, and ISO 25010 security for macOS",
+  "description": "Intelligent document scanning and renaming CLI with Perplexity or Claude AI support, OCR, and ISO 25010 security for macOS",
   "type": "module",
   "main": "build/cli.js",
   "bin": {
@@ -39,7 +39,7 @@
   "dependencies": {
     "@types/adm-zip": "^0.5.7",
     "@types/prompts": "^2.4.9",
-    "adm-zip": "^0.5.16",
+    "adm-zip": "^0.6.1",
     "chalk": "^5.6.2",
     "mammoth": "^1.11.0",
     "pdf-parse": "^1.1.1",

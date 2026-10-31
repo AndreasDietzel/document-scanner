@@ -1,10 +1,14 @@
-# 🤖 AI-Integration mit Perplexity API
+# 🤖 AI-Integration mit Perplexity und Claude
 
 ## Überblick
 
-Version 2.1.0 erweitert den Document Scanner um dynamische KI-basierte Dokumentenanalyse. Statt statischer Pattern-Matching-Regeln nutzt das Tool die Perplexity API, um Dokumente intelligent zu analysieren und bis zu **5 relevante Buzzwords** automatisch zu extrahieren.
+Version 2.1.0 erweitert den Document Scanner um dynamische KI-basierte Dokumentenanalyse. Statt statischer Pattern-Matching-Regeln nutzt das Tool Perplexity oder Claude, um Dokumente intelligent zu analysieren und bis zu **5 relevante Buzzwords** automatisch zu extrahieren.
 
-**⭐ Empfohlen:** Mit AI-Integration erkennt das Tool **ALLE Firmen weltweit**, nicht nur die ~40 in der Fallback-Liste. Perfekt für internationale Dokumente oder unbekannte Absender!
+**⭐ Empfohlen:** Mit AI-Integration erkennt das Tool **ALLE Firmen weltweit**, nicht nur die ~40 in der Fallback-Liste. Perfekt für internationale Dokumente oder unbekannte Absender.
+
+**Provider im Überblick:**
+- **Perplexity** für schnelle Textanalyse und kostengünstige Klassifizierung
+- **Claude** für hochwertige Textanalyse und Vision-Fallback bei bildbasierten PDFs oder Bildern
 
 ## Features
 
@@ -25,9 +29,15 @@ Version 2.1.0 erweitert den Document Scanner um dynamische KI-basierte Dokumente
 
 ### 1. API-Key besorgen
 
+**Perplexity:**
 1. Besuche [https://www.perplexity.ai/settings/api](https://www.perplexity.ai/settings/api)
 2. Erstelle einen neuen API-Key
 3. Kopiere den Key (beginnt mit `pplx-...`)
+
+**Claude:**
+1. Besuche [https://console.anthropic.com/settings/keys](https://console.anthropic.com/settings/keys)
+2. Erstelle einen neuen API-Key
+3. Kopiere den Key
 
 ### 2. Setup-Wizard ausführen
 
@@ -36,8 +46,9 @@ doc-scan --setup
 ```
 
 Im Setup-Wizard:
-- Frage "🤖 AI-Enhancement mit Perplexity aktivieren?" mit **Ja** beantworten
-- API-Key eingeben (wird maskiert angezeigt)
+- AI-Enhancement aktivieren
+- Provider wählen: **Perplexity** oder **Claude**
+- Passenden API-Key eingeben (wird maskiert angezeigt)
 - Weitere Einstellungen nach Bedarf anpassen
 
 ### 3. Manuelle Konfiguration (optional)
@@ -47,7 +58,9 @@ Bearbeite `~/.doc-scan.json`:
 ```json
 {
   "enableAI": true,
+  "aiProvider": "perplexity",
   "perplexityApiKey": "pplx-your-api-key-here",
+  "claudeApiKey": "",
   "perplexityModel": "sonar",
   "aiConfidenceThreshold": 0.5
 }

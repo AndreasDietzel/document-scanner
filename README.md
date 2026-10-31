@@ -22,13 +22,13 @@
 
 ---
 
-**Was macht doc-scan?** — Erkennt Dokumente (Firma, Typ, Datum) und benennt Dateien intelligent um. Aus `scan001.pdf` wird `2024-01-24_Vodafone_Rechnung_VF-12345.pdf`. Optional mit AI-Unterstützung via Perplexity API.
+**Was macht doc-scan?** — Erkennt Dokumente, extrahiert Datum, Firma, Typ und Referenzen und benennt Dateien intelligent um. Das Tool verarbeitet PDFs, Bilder, DOCX, Pages und Textdateien direkt auf macOS und nutzt OCR für gescannte Dokumente. Optional erweitert AI-Unterstützung via Perplexity oder Claude die Erkennung für unbekannte Firmen, präzisere Schlagworte und bessere Datumsauswahl. So wird aus `scan001.pdf` automatisch ein Name wie `2024-01-24_Vodafone_Rechnung_VF-12345.pdf`.
 
 ---
 
 ## Features
 
-- **AI-gestützte Analyse** — Perplexity API erkennt *alle* Firmen, nicht nur vordefinierte (optional)
+- **AI-gestützte Analyse** — Perplexity oder Claude erkennen *alle* Firmen, nicht nur vordefinierte (optional)
 - **OCR** — Gescannte PDFs und Bilder via Tesseract
 - **Multi-Format** — PDF, DOCX, Pages, TXT, PNG, JPG
 - **Batch-Verarbeitung** — `doc-scan ~/Downloads/*.pdf --execute`
@@ -85,14 +85,17 @@ doc-scan --help
 ```bash
 doc-scan --setup
 # → "AI-Enhancement aktivieren?" → Ja
-# → Perplexity API-Key eingeben (https://www.perplexity.ai/settings/api)
+# → Provider wählen: Perplexity oder Claude
+# → passenden API-Key eingeben
 ```
 
 Oder manuell in `~/.doc-scan.json`:
 ```json
 {
   "enableAI": true,
-  "perplexityApiKey": "pplx-your-key-here"
+  "aiProvider": "claude",
+  "perplexityApiKey": "pplx-your-key-here",
+  "claudeApiKey": "sk-ant-your-key-here"
 }
 ```
 
@@ -184,7 +187,9 @@ Die Konfiguration liegt in `~/.doc-scan.json` und wird über `doc-scan --setup` 
   "ocrLanguage": "deu",
   "customCompanies": ["Meine Firma GmbH"],
   "enableAI": false,
+  "aiProvider": "perplexity",
   "perplexityApiKey": "",
+  "claudeApiKey": "",
   "aiConfidenceThreshold": 0.5,
   "birthDate": "01.01.1990"
 }
@@ -196,8 +201,10 @@ Die Konfiguration liegt in `~/.doc-scan.json` und wird über `doc-scan --setup` 
 | `enableOCR` | OCR für gescannte PDFs/Bilder |
 | `ocrLanguage` | Tesseract-Sprache (`deu`, `eng`, ...) |
 | `customCompanies` | Eigene Firmennamen zur Erkennung |
-| `enableAI` | Perplexity AI aktivieren |
-| `perplexityApiKey` | API-Key (lokal gespeichert, nie committed) |
+| `enableAI` | AI-Analyse aktivieren |
+| `aiProvider` | `perplexity` oder `claude` |
+| `perplexityApiKey` | Perplexity API-Key (lokal gespeichert, nie committed) |
+| `claudeApiKey` | Claude API-Key (lokal gespeichert, nie committed) |
 | `aiConfidenceThreshold` | Minimum-Konfidenz für AI-Ergebnisse (0-1) |
 | `birthDate` | Geburtsdatum — wird bei Datumserkennung ignoriert |
 
@@ -224,7 +231,7 @@ document-scanner/
 ├── src/
 │   ├── cli.ts              # Haupt-CLI
 │   ├── config.ts           # Konfigurationsmanagement
-│   ├── ai-analysis.ts      # Perplexity AI Integration
+│   ├── ai-analysis.ts      # AI-Integration für Perplexity und Claude
 │   ├── security.ts         # Security & Validierung
 │   ├── setup.ts            # Setup-Wizard
 │   └── undo.ts             # Undo-Funktionalität
@@ -259,7 +266,7 @@ node build/cli.js test-data/test-rechnung.txt --preview   # Lokaler Test
 
 ## Dokumentation
 
-- [AI-INTEGRATION.md](AI-INTEGRATION.md) — Perplexity AI Setup & Verwendung
+- [AI-INTEGRATION.md](AI-INTEGRATION.md) — AI-Setup & Verwendung für Perplexity und Claude
 - [MACOS-KONTEXTMENU.md](MACOS-KONTEXTMENU.md) — Automator Quick Action Setup
 - [SECURITY.md](SECURITY.md) — Security & ISO 25010
 - [CHANGELOG.md](CHANGELOG.md) — Versionshistorie
