@@ -15,6 +15,7 @@ import chalk from "chalk";
 import { loadConfig, mergeWithCLI, ScanConfig, configExists, getConfigPath } from './config.js';
 import { recordRename, undoLastBatch, getUndoStats } from './undo.js';
 import { runSetupWizard } from './setup.js';
+import { ensureLocalFile } from './icloud.js';
 import { analyzeDocumentWithAI, buildFilenameFromAI, isAIEnabled, selectDocumentDateWithAI, analyzeDocumentImageWithClaude, AIConfig, ClaudeConfig } from './ai-analysis.js';
 import {
   validateFilePath,
@@ -745,6 +746,17 @@ async function processFile(
 ): Promise<{ success: boolean; renamed: boolean; oldName: string; newName: string; error?: string }> {
   const { preview, execute, silent } = options;
   
+  // iCloud: ausgelagerte Dateien vor der Analyse herunterladen
+  const cloud = await ensureLocalFile(filePath, (config.icloudDownloadTimeoutSec ?? 120) * 1000);
+  if (cloud.downloaded) {
+    console.log(chalk.cyan(`☁️  Aus iCloud geladen: ${path.basename(cloud.path)}`));
+  }
+  if (cloud.error) {
+    console.error(chalk.red(`❌ ${cloud.error}: ${path.basename(cloud.path)}`));
+    return { success: false, renamed: false, oldName: path.basename(cloud.path), newName: '', error: cloud.error };
+  }
+  filePath = cloud.path;
+  
   // Security Validierung
   const fileValidation = validateFilePath(filePath);
   if (!fileValidation.valid) {
@@ -986,7 +998,7 @@ async function main() {
   
   if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
     console.log(`
-${chalk.bold.cyan('Document Scanner CLI v2.4.1')}
+${chalk.bold.cyan('Document Scanner CLI v2.5.0')}
 
 ${chalk.bold('Verwendung:')}
   doc-scan <datei> [<datei2> ...]   Analysiert eine oder mehrere Dateien

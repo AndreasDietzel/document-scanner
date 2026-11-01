@@ -25,6 +25,8 @@ export interface ScanConfig {
   claudeApiKey?: string;
   claudeModel?: string;
   aiConfidenceThreshold?: number; // Minimum confidence to use AI results
+  // iCloud
+  icloudDownloadTimeoutSec?: number; // Max. Wartezeit für iCloud-Download ausgelagerter Dateien
   // Personal Information (treated confidentially like API key)
   birthDate?: string; // Format: DD.MM.YYYY - prevents misidentification as document date
 }
@@ -47,7 +49,8 @@ export const DEFAULT_CONFIG: ScanConfig = {
   perplexityModel: 'sonar', // Updated model name (Feb 2026)
   claudeApiKey: undefined,
   claudeModel: 'claude-sonnet-4-20250514',
-  aiConfidenceThreshold: 0.5
+  aiConfidenceThreshold: 0.5,
+  icloudDownloadTimeoutSec: 120
 };
 
 const CONFIG_PATH = path.join(os.homedir(), '.doc-scan.json');

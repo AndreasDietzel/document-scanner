@@ -7,6 +7,15 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ---
 
+## [2.5.0] - 2026-11-01
+
+### Added
+- **iCloud-Download bei Bedarf**: Ausgelagerte iCloud-Dateien (APFS-`dataless` und `.icloud`-Platzhalter) werden vor dem Scan per `brctl download` geladen; lokale Dateien bleiben unberührt
+- **Config `icloudDownloadTimeoutSec`**: Maximale Wartezeit für den Download (Standard: 120 s)
+- **`src/icloud.ts`**: Neues Modul für Erkennung und Download
+
+---
+
 ## [2.4.0] - 2025-01-XX
 
 ### Added

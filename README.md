@@ -9,7 +9,7 @@
 ║   ╚═════╝  ╚═════╝  ╚═════╝   ╚══════╝ ╚═════╝╚═╝  ╚═╝╚═╝  ╚═══╝     ║
 ║                                                                          ║
 ║            Intelligente Dokumentenerkennung für macOS                    ║
-║                            v2.4.1                                        ║
+║                            v2.5.0                                        ║
 ║                                                                          ║
 ╚══════════════════════════════════════════════════════════════════════════╝
 ```
@@ -18,7 +18,7 @@
 [![macOS](https://img.shields.io/badge/macOS-Monterey%2B-blue)](https://www.apple.com/macos/)
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B-green)](https://nodejs.org/)
 [![OCR](https://img.shields.io/badge/OCR-Tesseract-orange)](https://github.com/tesseract-ocr/tesseract)
-[![Version](https://img.shields.io/badge/Version-2.4.1-brightgreen)](package.json)
+[![Version](https://img.shields.io/badge/Version-2.5.0-brightgreen)](package.json)
 
 ---
 
@@ -30,6 +30,7 @@
 
 - **AI-gestützte Analyse** — Perplexity oder Claude erkennen *alle* Firmen, nicht nur vordefinierte (optional)
 - **OCR** — Gescannte PDFs und Bilder via Tesseract
+- **iCloud Drive** — Ausgelagerte Dateien ("In iCloud gespeichert") werden vor dem Scan automatisch heruntergeladen
 - **Multi-Format** — PDF, DOCX, Pages, TXT, PNG, JPG
 - **Batch-Verarbeitung** — `doc-scan ~/Downloads/*.pdf --execute`
 - **Undo** — Letzte Umbenennung rückgängig machen
@@ -137,6 +138,8 @@ doc-scan --setup
 | `--undo` | Letzte Batch-Umbenennung rückgängig machen |
 | `--undo-stats` | Undo-Statistiken anzeigen |
 | `--help` | Hilfe |
+
+> **iCloud:** Ist eine Datei nur in iCloud Drive gespeichert (Wolken-Symbol im Finder), lädt `doc-scan` sie automatisch herunter (`brctl download`) und wartet bis zu 120 s. Per `icloudDownloadTimeoutSec` in `~/.doc-scan.json` anpassbar.
 
 ---
 

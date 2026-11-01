@@ -1,6 +1,6 @@
 {
   "name": "document-scanner",
-  "version": "2.4.1",
+  "version": "2.5.0",
   "description": "Intelligent document scanning and renaming CLI with Perplexity or Claude AI support, OCR, and ISO 25010 security for macOS",
   "type": "module",
   "main": "build/cli.js",
