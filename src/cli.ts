@@ -446,7 +446,7 @@ async function generateSmartFilename(text: string, originalName: string, filePat
       );
       
       if (aiAnalysis && aiAnalysis.confidence >= (CONFIG.aiConfidenceThreshold || 0.5)) {
-        const aiFilename = buildFilenameFromAI(aiAnalysis, timestamp, ext);
+        const aiFilename = buildFilenameFromAI(aiAnalysis, timestamp, ext, { includeAmount: CONFIG.includeAmountInFilename });
         
         if (VERBOSE) {
           console.log(chalk.magenta(`🤖 AI-Vorschlag (${(aiAnalysis.confidence * 100).toFixed(0)}% Konfidenz): ${aiFilename}`));
@@ -822,7 +822,7 @@ async function processFile(
         const visionThreshold = 0.3;
         if (visionAnalysis && visionAnalysis.confidence >= visionThreshold) {
           const timestamp = await extractTimestamp(originalName, filePath, '');
-          const suggestion = buildFilenameFromAI(visionAnalysis, timestamp, ext);
+          const suggestion = buildFilenameFromAI(visionAnalysis, timestamp, ext, { includeAmount: config.includeAmountInFilename });
 
           if (VERBOSE) {
             console.log(chalk.magenta(`🤖 Vision-Vorschlag (${(visionAnalysis.confidence * 100).toFixed(0)}% Konfidenz): ${suggestion}`));

@@ -11,6 +11,7 @@ export interface AIDocumentAnalysis {
   documentType: string;       // e.g., "Rechnung", "Vertrag"
   keywords: string[];         // Up to 5 buzzwords
   referenceNumber?: string;   // Invoice number, customer number, etc.
+  totalAmount?: string;       // Gesamtbetrag, z.B. "37,65EUR"
   confidence: number;         // 0-1
   rawResponse?: string;
 }
@@ -213,11 +214,12 @@ ${text}
 AUFGABE:
 Extrahiere aus dem Dokument:
 1. Kategorie (wähle aus: Telekommunikation, Versicherung, Gesundheit, Finanzen, Logistik, Online, Reisen, Auto, Beruf, Bildung, Wohnen, Steuern, Sonstiges)
-2. Firmenname (vollständiger Name der Firma/Absender)
+2. Firmenname (kurze, gebräuchliche Marke des Absenders, z.B. "dm" statt "dm-drogerie markt GmbH + Co. KG", "Telekom", "Amazon")
 3. Dokumenttyp (z.B. Rechnung, Vertrag, Kündigung, Mahnung, Bescheid, Angebot, Bestellung, Kontoauszug, etc.)
-4. Keywords (bis zu 5 wichtige Schlagworte für den Dateinamen)
+4. Keywords (bis zu 5 konkrete Schlagworte für den Dateinamen: bevorzugt Marken-/Produktnamen, Leistung oder Gegenstand des Dokuments, z.B. "Speick", "Balea", "Zahnarzt". KEINE generischen Wörter wie "Bestellung", "Rechnung", "Dokument" und nicht Firma, Dokumenttyp oder Kategorie wiederholen)
 5. Referenznummer (Rechnungsnummer, Kundennummer, Vertragsnummer, etc. falls vorhanden)
-6. Confidence (deine Sicherheit 0.0-1.0)
+6. Gesamtbetrag (Rechnungs-/Zahlungsbetrag brutto in Euro, z.B. "37,65EUR", sonst null)
+7. Confidence (deine Sicherheit 0.0-1.0)
 
 ANTWORT-FORMAT (NUR JSON, keine zusätzlichen Texte):
 {
@@ -226,13 +228,14 @@ ANTWORT-FORMAT (NUR JSON, keine zusätzlichen Texte):
   "documentType": "Dokumenttyp",
   "keywords": ["keyword1", "keyword2", "keyword3", "keyword4", "keyword5"],
   "referenceNumber": "Nummer oder null",
+  "totalAmount": "Betrag oder null",
   "confidence": 0.95
 }
 
 WICHTIG:
 - Keywords sollten kurz und aussagekräftig sein (2-15 Zeichen)
 - Keine Sonderzeichen in Keywords (nur A-Z, 0-9, -, _)
-- Company-Name ohne Rechtsform (GmbH, AG, etc.) wenn möglich
+- Company-Name kurz, ohne Rechtsform (GmbH, AG, KG, etc.)
 - Nur JSON zurückgeben, keine Erklärungen`;
 }
 
@@ -263,6 +266,7 @@ function parseAIResponse(content: string, verbose: boolean): AIDocumentAnalysis 
         .filter((k: string) => k.length >= 2 && k.length <= 20)
         .slice(0, 5),
       referenceNumber: parsed.referenceNumber ? sanitizeString(parsed.referenceNumber) : undefined,
+      totalAmount: normalizeAmount(parsed.totalAmount),
       confidence: Math.max(0, Math.min(1, parsed.confidence || 0.5)),
       rawResponse: content
     };
@@ -287,6 +291,17 @@ function parseAIResponse(content: string, verbose: boolean): AIDocumentAnalysis 
 }
 
 /**
+ * Normalize an amount like "37,65 €" / "37.65 EUR" to "37,65EUR" (undefined if not a plain amount)
+ */
+function normalizeAmount(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const match = value.match(/(\d{1,3}(?:\.\d{3})*|\d+)(?:[,.](\d{1,2}))?/);
+  if (!match) return undefined;
+  const whole = match[1].replace(/\./g, '');
+  return `${whole},${(match[2] ?? '0').padEnd(2, '0')}EUR`;
+}
+
+/**
  * Sanitize string for filename usage
  */
 function sanitizeString(str: string): string {
@@ -306,7 +321,8 @@ function sanitizeString(str: string): string {
 export function buildFilenameFromAI(
   analysis: AIDocumentAnalysis,
   timestamp: string,
-  originalExtension: string
+  originalExtension: string,
+  options: { includeAmount?: boolean } = {}
 ): string {
   const components: string[] = [];
 
@@ -326,16 +342,24 @@ export function buildFilenameFromAI(
   }
 
   // 4. Keywords (up to 3 additional if space permits)
-  const remainingKeywords = analysis.keywords.filter(k => 
-    k !== analysis.company && 
-    k !== analysis.documentType
-  ).slice(0, 3);
+  const seen = new Set([analysis.company, analysis.documentType].map(v => v.toLowerCase()));
+  const remainingKeywords = analysis.keywords.filter(k => {
+    const key = k.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).slice(0, 3);
   
   components.push(...remainingKeywords);
 
   // 5. Reference Number (if present and short enough)
   if (analysis.referenceNumber && analysis.referenceNumber.length <= 30) {
     components.push(analysis.referenceNumber);
+  }
+
+  // 6. Gesamtbetrag (optional, per Config)
+  if (options.includeAmount && analysis.totalAmount) {
+    components.push(analysis.totalAmount);
   }
 
   // Build filename
@@ -364,11 +388,12 @@ export async function analyzeDocumentImageWithClaude(
 AUFGABE:
 Lies den sichtbaren Text im Bild und extrahiere:
 1. Kategorie (wähle aus: Telekommunikation, Versicherung, Gesundheit, Finanzen, Logistik, Online, Reisen, Auto, Beruf, Bildung, Wohnen, Steuern, Sonstiges)
-2. Firmenname (vollständiger Name der Firma/Absender)
+2. Firmenname (kurze, gebräuchliche Marke des Absenders, z.B. "dm" statt "dm-drogerie markt GmbH + Co. KG", "Telekom", "Amazon")
 3. Dokumenttyp (z.B. Rechnung, Vertrag, Rezept, Entgeltabrechnung, Mahnung, Bescheid, Angebot, Bestellung, etc.)
-4. Keywords (bis zu 5 wichtige Schlagworte für den Dateinamen)
+4. Keywords (bis zu 5 konkrete Schlagworte für den Dateinamen: bevorzugt Marken-/Produktnamen, Leistung oder Gegenstand des Dokuments, z.B. "Speick", "Balea", "Zahnarzt". KEINE generischen Wörter wie "Bestellung", "Rechnung", "Dokument" und nicht Firma, Dokumenttyp oder Kategorie wiederholen)
 5. Referenznummer (Rechnungsnummer, Kundennummer, Vertragsnummer, etc. falls vorhanden)
-6. Confidence (deine Sicherheit 0.0-1.0)
+6. Gesamtbetrag (Rechnungs-/Zahlungsbetrag brutto in Euro, z.B. "37,65EUR", sonst null)
+7. Confidence (deine Sicherheit 0.0-1.0)
 
 ANTWORT-FORMAT (NUR JSON, keine zusätzlichen Texte):
 {
@@ -377,12 +402,13 @@ ANTWORT-FORMAT (NUR JSON, keine zusätzlichen Texte):
   "documentType": "Dokumenttyp",
   "keywords": ["keyword1", "keyword2", "keyword3"],
   "referenceNumber": "Nummer oder null",
+  "totalAmount": "Betrag oder null",
   "confidence": 0.95
 }
 
 WICHTIG:
 - Keywords kurz und aussagekräftig (2-15 Zeichen, keine Sonderzeichen)
-- Company ohne Rechtsform (GmbH, AG) wenn möglich
+- Company kurz, ohne Rechtsform (GmbH, AG, KG)
 - Nur JSON zurückgeben`;
 
     const response = await fetch(`${CLAUDE_API_URL}/v1/messages`, {

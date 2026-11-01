@@ -141,6 +141,8 @@ doc-scan --setup
 
 > **iCloud:** Ist eine Datei nur in iCloud Drive gespeichert (Wolken-Symbol im Finder), lädt `doc-scan` sie automatisch herunter (`brctl download`) und wartet bis zu 120 s. Per `icloudDownloadTimeoutSec` in `~/.doc-scan.json` anpassbar.
 
+> **Betrag im Namen:** Mit `"includeAmountInFilename": true` in `~/.doc-scan.json` hängt die KI den Rechnungsbetrag an (z.B. `2026-10-27_dm_Rechnung_Speick_Balea_AA916247_37,65EUR.pdf`).
+
 ---
 
 ## Beispiele

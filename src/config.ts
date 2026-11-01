@@ -25,6 +25,7 @@ export interface ScanConfig {
   claudeApiKey?: string;
   claudeModel?: string;
   aiConfidenceThreshold?: number; // Minimum confidence to use AI results
+  includeAmountInFilename?: boolean; // Gesamtbetrag (z.B. 37,65EUR) an AI-Dateinamen anhängen
   // iCloud
   icloudDownloadTimeoutSec?: number; // Max. Wartezeit für iCloud-Download ausgelagerter Dateien
   // Personal Information (treated confidentially like API key)
@@ -50,6 +51,7 @@ export const DEFAULT_CONFIG: ScanConfig = {
   claudeApiKey: undefined,
   claudeModel: 'claude-sonnet-4-20250514',
   aiConfidenceThreshold: 0.5,
+  includeAmountInFilename: false,
   icloudDownloadTimeoutSec: 120
 };
 

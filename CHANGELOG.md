@@ -13,6 +13,11 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 - **iCloud-Download bei Bedarf**: Ausgelagerte iCloud-Dateien (APFS-`dataless` und `.icloud`-Platzhalter) werden vor dem Scan per `brctl download` geladen; lokale Dateien bleiben unberührt
 - **Config `icloudDownloadTimeoutSec`**: Maximale Wartezeit für den Download (Standard: 120 s)
 - **`src/icloud.ts`**: Neues Modul für Erkennung und Download
+- **Gesamtbetrag**: KI extrahiert den Rechnungsbetrag; optional per `includeAmountInFilename: true` im Dateinamen (z.B. `..._AA916247_37,65EUR.pdf`)
+
+### Changed
+- **KI-Prompts**: Kurze Markennamen als Firma (`dm` statt `dm-drogerie markt GmbH + Co. KG`), konkrete Produkt-/Gegenstands-Keywords statt generischer Wörter wie „Bestellung"
+- **Keyword-Filter**: Dubletten zu Firma/Dokumenttyp werden case-insensitiv entfernt
 
 ---
 
