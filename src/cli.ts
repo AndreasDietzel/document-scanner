@@ -59,6 +59,33 @@ let CONFIG: ScanConfig;
 // Manche gescannte PDFs (v.a. aus iCloud) brauchen deutlich >30s für pdftoppm/tesseract.
 const OCR_TIMEOUT_MS = 60000;
 
+// Maximale Kantenlänge beim Rendern von PDF-Seiten. iOS-Scans haben riesige Seitenmaße
+// (>2500 pt), mit den 150 dpi Standard von pdftoppm läuft das Rendern in den Timeout.
+const PDF_RENDER_MAX_PX = 2500;
+
+function requireTool(tool: string): void {
+  try {
+    execSync(`command -v ${tool}`, { stdio: 'ignore' });
+  } catch {
+    throw new Error(`${tool} nicht gefunden (PATH prüfen oder per Homebrew installieren)`);
+  }
+}
+
+// Grund eines OCR-Fehlers in einer Zeile, auch ohne --verbose verständlich
+function describeOcrError(error: unknown): string {
+  const err = error as NodeJS.ErrnoException & { stderr?: Buffer | string; cmd?: string };
+  const stderr = String(err.stderr ?? '').trim();
+
+  if (err.code === 'ETIMEDOUT') {
+    return `Timeout nach ${OCR_TIMEOUT_MS / 1000} s`;
+  }
+  const missingLang = stderr.match(/Failed loading language '([^']+)'/);
+  if (missingLang) {
+    return `Sprache '${missingLang[1]}' fehlt in tesseract (brew install tesseract-lang)`;
+  }
+  return stderr.split('\n').pop() || err.message || String(error);
+}
+
 // Import shared utilities from main index
 function normalizeUnicode(str: string): string {
   return str.normalize('NFC');
@@ -140,9 +167,8 @@ async function extractTextWithOCR(filePath: string, config: ScanConfig): Promise
         if (VERBOSE) console.log(chalk.yellow("⚠️  PDF hat wenig Text, verwende OCR..."));
         
         try {
-          // Prüfe ob pdftoppm verfügbar ist
-          execSync('pdftoppm -v', { stdio: 'ignore' });
-          execSync('tesseract --version', { stdio: 'ignore' });
+          requireTool('pdftoppm');
+          requireTool('tesseract');
           
           const tempDir = '/tmp';
           const timestamp = Date.now();
@@ -159,13 +185,13 @@ async function extractTextWithOCR(filePath: string, config: ScanConfig): Promise
           
           // Konvertiere erste Seite zu PNG (-singlefile = nur erste Seite, -png = PNG Format)
           // Benutze relative Pfade mit cwd=/tmp für bessere Kompatibilität
-          const convertCmd = `pdftoppm -singlefile -png "${tempPdfBase}" "${tempPngBase}"`;
-          execSync(convertCmd, { timeout: OCR_TIMEOUT_MS, cwd: tempDir, encoding: 'utf8' });
+          const convertCmd = `pdftoppm -singlefile -png -scale-to ${PDF_RENDER_MAX_PX} "${tempPdfBase}" "${tempPngBase}"`;
+          execSync(convertCmd, { timeout: OCR_TIMEOUT_MS, cwd: tempDir, stdio: 'pipe' });
           
           const pngFile = `${tempPng}.png`;
           
           if (!fs.existsSync(pngFile)) {
-            if (VERBOSE) console.log(chalk.red("❌ PDF-zu-Bild Konvertierung fehlgeschlagen"));
+            console.log(chalk.red("❌ OCR fehlgeschlagen: PDF-zu-Bild Konvertierung lieferte kein Bild"));
             return "";
           }
           
@@ -173,7 +199,7 @@ async function extractTextWithOCR(filePath: string, config: ScanConfig): Promise
           const pngFileBase = `${tempPngBase}.png`;
           const ocrCmd = `tesseract "${pngFileBase}" "${tempOcrBase}" -l ${ocrLang} --psm 1`;
           if (VERBOSE) console.log(chalk.gray(`   Führe aus: ${ocrCmd}`));
-          execSync(ocrCmd, { timeout: OCR_TIMEOUT_MS, cwd: tempDir, encoding: 'utf8' });
+          execSync(ocrCmd, { timeout: OCR_TIMEOUT_MS, cwd: tempDir, stdio: 'pipe' });
           
           const ocrText = fs.readFileSync(`${tempOcr}.txt`, 'utf8');
           
@@ -192,13 +218,11 @@ async function extractTextWithOCR(filePath: string, config: ScanConfig): Promise
           
           return ocrText.trim();
         } catch (ocrError) {
-          if (VERBOSE) {
-            console.log(chalk.yellow("⚠️  OCR fehlgeschlagen:"));
-            console.log(chalk.red(`   Fehler: ${ocrError instanceof Error ? ocrError.message : String(ocrError)}`));
-            console.log(chalk.gray("   Stelle sicher dass poppler und tesseract installiert sind:"));
-            console.log(chalk.gray("   brew install poppler tesseract tesseract-lang"));
-          }
+          console.log(chalk.red(`❌ OCR fehlgeschlagen: ${describeOcrError(ocrError)}`));
+          if (VERBOSE && ocrError instanceof Error) console.log(chalk.gray(`   ${ocrError.message}`));
         }
+      } else {
+        console.log(chalk.yellow("⚠️  PDF hat wenig Text und OCR ist deaktiviert (enableOCR)"));
       }
     }
     
@@ -206,12 +230,12 @@ async function extractTextWithOCR(filePath: string, config: ScanConfig): Promise
     if (['.png', '.jpg', '.jpeg', '.tiff', '.bmp'].includes(ext)) {
       if (config.enableOCR) {
         try {
-          execSync('tesseract --version', { stdio: 'ignore' });
+          requireTool('tesseract');
           
           const tempOutput = path.join('/tmp', `ocr-${Date.now()}`);
-          const cmd = `tesseract "${filePath}" "${tempOutput}" -l ${ocrLang} --psm 1 2>/dev/null`;
+          const cmd = `tesseract "${filePath}" "${tempOutput}" -l ${ocrLang} --psm 1`;
           
-          execSync(cmd, { timeout: OCR_TIMEOUT_MS });
+          execSync(cmd, { timeout: OCR_TIMEOUT_MS, stdio: 'pipe' });
           
           const ocrText = fs.readFileSync(`${tempOutput}.txt`, 'utf8');
           
@@ -228,10 +252,7 @@ async function extractTextWithOCR(filePath: string, config: ScanConfig): Promise
           
           return ocrText.trim();
         } catch (ocrError) {
-          if (VERBOSE) {
-            console.log(chalk.yellow("⚠️  OCR nicht verfügbar. Installiere mit:"));
-            console.log(chalk.gray("   brew install tesseract tesseract-lang"));
-          }
+          console.log(chalk.red(`❌ OCR fehlgeschlagen: ${describeOcrError(ocrError)}`));
         }
       }
     }
@@ -712,7 +733,7 @@ async function extractImageForVision(
       const tempBase = path.join('/tmp', `vision-${Date.now()}`);
       const tempPdf = `${tempBase}-input.pdf`;
       fs.copyFileSync(filePath, tempPdf);
-      execSync(`pdftoppm -singlefile -png "${path.basename(tempPdf)}" "${path.basename(tempBase)}"`, {
+      execSync(`pdftoppm -singlefile -png -scale-to ${PDF_RENDER_MAX_PX} "${path.basename(tempPdf)}" "${path.basename(tempBase)}"`, {
         cwd: '/tmp',
         timeout: OCR_TIMEOUT_MS
       });

@@ -7,6 +7,14 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ---
 
+## [2.5.1] - 2026-12-29
+
+### Fixed
+- **Gescannte PDFs aus der iOS-Scanfunktion endeten als „(unlesbar)"**: Seiten mit sehr großen Maßen liefen beim Rendern in den 60-s-Timeout. Die gerenderte Kantenlänge ist jetzt auf 2500 px festgelegt (OCR und Claude Vision)
+- **OCR-Fehlergrund** (Timeout, fehlendes Tool, fehlende Sprache) wird auch ohne `--verbose` ausgegeben
+
+---
+
 ## [2.5.0] - 2026-11-01
 
 ### Added
