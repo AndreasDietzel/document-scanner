@@ -71,6 +71,20 @@ function requireTool(tool: string): void {
   }
 }
 
+// Eigenes Temp-Verzeichnis pro Lauf; im finally löschen, damit nach Fehlern
+// keine Kopien privater Dokumente in /tmp liegen bleiben
+function createTempDir(): string {
+  return fs.mkdtempSync('/tmp/doc-scan-');
+}
+
+function removeTempDir(dir: string): void {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true });
+  } catch {
+    // Aufräumfehler nicht an den Aufrufer weitergeben
+  }
+}
+
 // Grund eines OCR-Fehlers in einer Zeile, auch ohne --verbose verständlich
 function describeOcrError(error: unknown): string {
   const err = error as NodeJS.ErrnoException & { stderr?: Buffer | string; cmd?: string };
@@ -166,11 +180,12 @@ async function extractTextWithOCR(filePath: string, config: ScanConfig): Promise
       if (config.enableOCR) {
         if (VERBOSE) console.log(chalk.yellow("⚠️  PDF hat wenig Text, verwende OCR..."));
         
+        let tempDir: string | undefined;
         try {
           requireTool('pdftoppm');
           requireTool('tesseract');
           
-          const tempDir = '/tmp';
+          tempDir = createTempDir();
           const timestamp = Date.now();
           
           // WORKAROUND: Kopiere PDF nach /tmp um Probleme mit komplexen Pfaden (iCloud, Spaces) zu vermeiden
@@ -203,15 +218,6 @@ async function extractTextWithOCR(filePath: string, config: ScanConfig): Promise
           
           const ocrText = fs.readFileSync(`${tempOcr}.txt`, 'utf8');
           
-          // Cleanup
-          try {
-            fs.unlinkSync(tempPdf);
-            fs.unlinkSync(pngFile);
-            fs.unlinkSync(`${tempOcr}.txt`);
-          } catch (cleanupError) {
-            // Ignore cleanup errors
-          }
-          
           if (VERBOSE && ocrText.trim().length > 0) {
             console.log(chalk.green(`✅ OCR erfolgreich: ${ocrText.trim().length} Zeichen extrahiert`));
           }
@@ -220,6 +226,8 @@ async function extractTextWithOCR(filePath: string, config: ScanConfig): Promise
         } catch (ocrError) {
           console.log(chalk.red(`❌ OCR fehlgeschlagen: ${describeOcrError(ocrError)}`));
           if (VERBOSE && ocrError instanceof Error) console.log(chalk.gray(`   ${ocrError.message}`));
+        } finally {
+          if (tempDir) removeTempDir(tempDir);
         }
       } else {
         console.log(chalk.yellow("⚠️  PDF hat wenig Text und OCR ist deaktiviert (enableOCR)"));
@@ -229,22 +237,17 @@ async function extractTextWithOCR(filePath: string, config: ScanConfig): Promise
     // OCR für Bilder (direkt ohne PDF-Konvertierung)
     if (['.png', '.jpg', '.jpeg', '.tiff', '.bmp'].includes(ext)) {
       if (config.enableOCR) {
+        let tempDir: string | undefined;
         try {
           requireTool('tesseract');
           
-          const tempOutput = path.join('/tmp', `ocr-${Date.now()}`);
+          tempDir = createTempDir();
+          const tempOutput = path.join(tempDir, 'ocr');
           const cmd = `tesseract "${filePath}" "${tempOutput}" -l ${ocrLang} --psm 1`;
           
           execSync(cmd, { timeout: OCR_TIMEOUT_MS, stdio: 'pipe' });
           
           const ocrText = fs.readFileSync(`${tempOutput}.txt`, 'utf8');
-          
-          // Cleanup
-          try {
-            fs.unlinkSync(`${tempOutput}.txt`);
-          } catch (cleanupError) {
-            // Ignore cleanup errors
-          }
           
           if (VERBOSE && ocrText.trim().length > 0) {
             console.log(chalk.green(`✅ OCR erfolgreich: ${ocrText.trim().length} Zeichen extrahiert`));
@@ -253,6 +256,8 @@ async function extractTextWithOCR(filePath: string, config: ScanConfig): Promise
           return ocrText.trim();
         } catch (ocrError) {
           console.log(chalk.red(`❌ OCR fehlgeschlagen: ${describeOcrError(ocrError)}`));
+        } finally {
+          if (tempDir) removeTempDir(tempDir);
         }
       }
     }
@@ -726,22 +731,23 @@ function showDialog(message: string, buttons: string[] = ["OK", "Abbrechen"]): s
 async function extractImageForVision(
   filePath: string,
   ext: string
-): Promise<{ base64: string; mediaType: 'image/jpeg' | 'image/png'; tempPath?: string } | null> {
+): Promise<{ base64: string; mediaType: 'image/jpeg' | 'image/png' } | null> {
+  let tempDir: string | undefined;
   try {
     if (ext === '.pdf') {
       execSync('pdftoppm -v', { stdio: 'ignore' });
-      const tempBase = path.join('/tmp', `vision-${Date.now()}`);
+      tempDir = createTempDir();
+      const tempBase = path.join(tempDir, 'vision');
       const tempPdf = `${tempBase}-input.pdf`;
       fs.copyFileSync(filePath, tempPdf);
       execSync(`pdftoppm -singlefile -png -scale-to ${PDF_RENDER_MAX_PX} "${path.basename(tempPdf)}" "${path.basename(tempBase)}"`, {
-        cwd: '/tmp',
+        cwd: tempDir,
         timeout: OCR_TIMEOUT_MS
       });
       const pngPath = `${tempBase}.png`;
       if (!fs.existsSync(pngPath)) return null;
       const base64 = fs.readFileSync(pngPath).toString('base64');
-      fs.unlinkSync(tempPdf);
-      return { base64, mediaType: 'image/png', tempPath: pngPath };
+      return { base64, mediaType: 'image/png' };
     }
 
     if (['.png'].includes(ext)) {
@@ -755,6 +761,8 @@ async function extractImageForVision(
     }
   } catch (error) {
     if (VERBOSE) console.log(chalk.gray('   Vision-Bildextraktion fehlgeschlagen'));
+  } finally {
+    if (tempDir) removeTempDir(tempDir);
   }
   return null;
 }
@@ -836,9 +844,6 @@ async function processFile(
           aiConfig as ClaudeConfig,
           VERBOSE
         );
-        if (imageData.tempPath) {
-          try { fs.unlinkSync(imageData.tempPath); } catch { /* ignore */ }
-        }
         // Für textlose Dateien (keine Alternative) niedrigeren Threshold nutzen
         const visionThreshold = 0.3;
         if (visionAnalysis && visionAnalysis.confidence >= visionThreshold) {
